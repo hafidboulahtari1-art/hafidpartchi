@@ -9,9 +9,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="HafidPartchi" />
     <link rel="manifest" href="manifest.json" />
-    <link rel="icon" type="image/svg+xml" href="Hafidpartchi_logo.svg" />
-    <link rel="apple-touch-icon" href="Hafidpartchi_logo.svg" />
+    <link rel="icon" type="image/png" href="logo.png" />
+    <link rel="apple-touch-icon" href="logo.png" />
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -167,7 +168,7 @@
 <body>
     <header class="w-full max-w-[660px] flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
         <div class="flex items-center gap-2">
-            <img src="Hafidpartchi_logo.svg" alt="HafidPartchi" class="w-10 h-10 rounded-xl border border-amber-400/60 shadow-lg bg-slate-900 object-cover">
+            <img src="logo.png" alt="HafidPartchi" onerror="this.src='Hafidpartchi_logo.svg'" class="w-10 h-10 rounded-xl border border-amber-400/60 shadow-lg bg-slate-900 object-cover">
             <div>
                 <h1 class="text-base sm:text-lg font-black text-amber-300 leading-tight">HafidPartchi</h1>
                 <p id="mode-subtitle" class="text-[11px] text-slate-400 font-bold">لعب محلي • 2 لاعبين • قانون مغربي</p>
@@ -204,46 +205,61 @@
         </div>
     </div>
 
-    <div class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
-        <div id="dock-green" class="player-dock hidden rounded-2xl p-2 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 flex-1 min-w-0">
-                <div class="w-8 h-8 rounded-full bg-[#16a34a] border-2 border-amber-200 flex items-center justify-center text-xs font-black shrink-0">❖</div>
-                <input id="name-green" type="text" maxlength="18" placeholder="اسم اللاعب..." value="لاعب 2"
-                       class="player-name-input w-full px-2.5 py-1.5 rounded-xl text-xs font-bold text-white" aria-label="اسم اللاعب الأخضر">
-            </div>
-            <span class="px-2 py-1 rounded-lg bg-emerald-950/90 border border-emerald-500/40 text-emerald-200 text-xs font-bold shrink-0" id="score-green">0/4</span>
+    <div id="online-banner" class="hidden w-full max-w-[660px] glass-card rounded-2xl px-3 py-2 mb-2 flex flex-wrap items-center justify-between gap-2 border border-emerald-500/50">
+        <div class="flex items-center gap-2 text-xs">
+            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-black">غرفة: <span id="online-room-code">---</span></span>
+            <span id="online-conn-status" class="text-slate-200 font-bold">جاري انتظار صديقك...</span>
         </div>
+        <div class="flex items-center gap-1.5">
+            <button id="btn-copy-room-link" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white">نسخ رابط الدعوة</button>
+            <button id="btn-leave-online" class="px-2 py-1 rounded-lg bg-rose-900/80 hover:bg-rose-800 text-[11px] font-bold text-rose-200">خروج</button>
+        </div>
+    </div>
+
+    <!-- Top Player Docks (Blue & Green) -->
+    <div class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-blue" class="player-dock rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
-                <div class="w-8 h-8 rounded-full bg-[#0072c6] border-2 border-amber-300 flex items-center justify-center text-xs font-black shrink-0">ⵣ</div>
+                <div class="w-8 h-8 rounded-full bg-[#0072c6] border-2 border-amber-300 flex items-center justify-center text-xs font-black text-amber-200 shrink-0">ⵣ</div>
                 <input id="name-blue" type="text" maxlength="18" placeholder="اسم اللاعب..." value="لاعب 3"
                        class="player-name-input w-full px-2.5 py-1.5 rounded-xl text-xs font-bold text-white" aria-label="اسم اللاعب الأزرق">
             </div>
             <span class="px-2 py-1 rounded-lg bg-sky-950/90 border border-sky-500/40 text-sky-200 text-xs font-bold shrink-0" id="score-blue">0/4</span>
         </div>
+        <div id="dock-green" class="player-dock hidden rounded-2xl p-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+                <div class="w-8 h-8 rounded-full bg-[#16a34a] border-2 border-amber-200 flex items-center justify-center text-xs font-black text-white shrink-0">❖</div>
+                <input id="name-green" type="text" maxlength="18" placeholder="اسم اللاعب..." value="لاعب 2"
+                       class="player-name-input w-full px-2.5 py-1.5 rounded-xl text-xs font-bold text-white" aria-label="اسم اللاعب الأخضر">
+            </div>
+            <span class="px-2 py-1 rounded-lg bg-emerald-950/90 border border-emerald-500/40 text-emerald-200 text-xs font-bold shrink-0" id="score-green">0/4</span>
+        </div>
     </div>
 
+    <!-- Main Game Board -->
     <div class="board-wrapper mb-2">
         <div class="board-inner">
             <svg id="board-svg" viewBox="0 0 740 740" class="w-full h-full block select-none">
                 <g id="board-static-layer"></g>
                 <g id="board-tokens-layer"></g>
             </svg>
-            <button id="btn-roll-red" data-player="red" class="home-dice-overlay home-dice-red" aria-label="نرد اللاعب الأحمر">
+            <!-- 3D Dice Overlays inside each home -->
+            <button id="btn-roll-red" class="home-dice-overlay home-dice-red" aria-label="رمي نرد الأحمر">
                 <div id="dice-cube-red" class="dice-cube"></div>
             </button>
-            <button id="btn-roll-green" data-player="green" class="home-dice-overlay home-dice-green hidden" aria-label="نرد اللاعب الأخضر">
+            <button id="btn-roll-green" class="home-dice-overlay home-dice-green hidden" aria-label="رمي نرد الأخضر">
                 <div id="dice-cube-green" class="dice-cube"></div>
             </button>
-            <button id="btn-roll-blue" data-player="blue" class="home-dice-overlay home-dice-blue" aria-label="نرد اللاعب الأزرق">
+            <button id="btn-roll-blue" class="home-dice-overlay home-dice-blue" aria-label="رمي نرد الأزرق">
                 <div id="dice-cube-blue" class="dice-cube"></div>
             </button>
-            <button id="btn-roll-yellow" data-player="yellow" class="home-dice-overlay home-dice-yellow hidden" aria-label="نرد اللاعب الأصفر">
+            <button id="btn-roll-yellow" class="home-dice-overlay home-dice-yellow hidden" aria-label="رمي نرد الأصفر">
                 <div id="dice-cube-yellow" class="dice-cube"></div>
             </button>
         </div>
     </div>
 
+    <!-- Bottom Player Docks (Red & Yellow) -->
     <div class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-red" class="player-dock rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -285,6 +301,31 @@
                 <li><strong>المشاركة والطرد:</strong> يمكن للمنافس الدخول معك في المربع، وعند دخول القرص الثالث (أو الأكل في خانة غير آمنة) يُطرد المنافس.</li>
                 <li><strong>السدود:</strong> قرصان يغلقان الطريق ولا يمر المنافس إلا بعد فتح السد برقم 6.</li>
             </ul>
+        </div>
+    </div>
+
+    <div id="modal-online" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-card rounded-2xl w-full max-w-sm p-5 border border-emerald-500/40 shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-lg font-black text-emerald-400">اللعب أونلاين مع صديق</h2>
+                <button id="close-online" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
+            </div>
+            <p class="text-xs text-slate-300 mb-4 leading-relaxed">
+                أنشئ غرفة وأرسل الرابط أو الرمز لصديقك عبر واتساب. ستلعب أنت باللون <strong class="text-red-400">الأحمر</strong> وصديقك باللون <strong class="text-sky-400">الأزرق</strong>.
+            </p>
+            <button id="btn-create-online" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg transition mb-3">
+                إنشاء غرفة جديدة
+            </button>
+            <div class="flex items-center gap-2 my-3">
+                <div class="h-px bg-slate-700 flex-1"></div>
+                <span class="text-[11px] text-slate-400 font-bold">أو انضم برمز الغرفة</span>
+                <div class="h-px bg-slate-700 flex-1"></div>
+            </div>
+            <div class="flex items-center gap-2">
+                <input id="input-online-code" type="text" placeholder="أدخل رمز الغرفة..." class="flex-1 px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white text-sm font-bold uppercase focus:outline-none focus:border-emerald-500">
+                <button id="btn-join-online" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black text-sm transition">دخول</button>
+            </div>
+            <p id="online-modal-msg" class="hidden text-xs text-amber-300 font-bold mt-3 text-center"></p>
         </div>
     </div>
 
@@ -396,6 +437,12 @@
             const winnersOrder = [];
             let continueAfterWin = false;
 
+            let peer = null;
+            let peerConn = null;
+            let onlineRole = null;
+            let onlineRoomId = '';
+            let isApplyingRemote = false;
+
             function ensureAudioCtx() {
                 if (!soundEnabled) return null;
                 if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -447,14 +494,12 @@
                 } catch (_) {}
             }
 
-            /* صوت طرد مرح (صفير هبوط سريع + ضحكة متقطعة مُولّدة صوتياً) */
             function playCaptureLaughSound() {
                 try {
                     const ctx = ensureAudioCtx();
                     if (!ctx) return;
                     const now = ctx.currentTime;
 
-                    // 1. صوت الطرد/الإرجاع السريع للدار
                     const slideOsc = ctx.createOscillator();
                     const slideGain = ctx.createGain();
                     slideOsc.type = 'sawtooth';
@@ -467,7 +512,6 @@
                     slideOsc.start(now);
                     slideOsc.stop(now + 0.29);
 
-                    // 2. ضحكة قصيرة متقطعة (ها-ها-ها-ها)
                     const syllables = [0.24, 0.37, 0.50, 0.63];
                     syllables.forEach((offset, idx) => {
                         const t = now + offset;
@@ -871,11 +915,12 @@
                     const finishedAll = active && state.tokens[pid].every(p => p === 71);
                     const dock = document.getElementById(`dock-${pid}`);
                     const btn = document.getElementById(`btn-roll-${pid}`);
+                    const blockedByOnline = state.mode === 'online' && onlineRole && pid !== onlineRole;
                     dock.classList.toggle('hidden', !active);
                     btn.classList.toggle('hidden', !active);
                     dock.classList.toggle('player-dock-active', active && state.turn === pid && !finishedAll);
-                    btn.classList.toggle('home-dice-active', active && state.turn === pid && state.phase === 'roll' && !finishedAll);
-                    btn.disabled = !(active && state.turn === pid && state.phase === 'roll' && !finishedAll && (!state.winner || continueAfterWin || !gameEndedForAll));
+                    btn.classList.toggle('home-dice-active', active && state.turn === pid && state.phase === 'roll' && !finishedAll && !blockedByOnline);
+                    btn.disabled = !(active && state.turn === pid && state.phase === 'roll' && !finishedAll && !blockedByOnline && (!state.winner || continueAfterWin || !gameEndedForAll));
                     if (active) {
                         const finished = state.tokens[pid].filter(p => p === 71).length;
                         const rankBadge = winnersOrder.includes(pid) ? ` 🏅#${winnersOrder.indexOf(pid) + 1}` : '';
@@ -979,10 +1024,15 @@
             }
 
             function executeMove(playerId, tokenIndex) {
+                if (state.mode === 'online' && !isApplyingRemote && onlineRole && playerId !== onlineRole) return;
                 const steps = state.bonusSteps > 0 ? state.bonusSteps : state.dice;
                 const moves = getLegalMoves(playerId, steps);
                 const move = moves.find(m => m.tokenIndex === tokenIndex);
                 if (!move) return;
+
+                if (state.mode === 'online' && !isApplyingRemote && peerConn && peerConn.open) {
+                    peerConn.send({ type: 'MOVE', playerId, tokenIndex });
+                }
 
                 state.tokens[playerId][tokenIndex] = move.target;
                 state.lastMoved[playerId] = tokenIndex;
@@ -1041,17 +1091,23 @@
                     state.statusMsg = `6! العب مرة أخرى`;
                     updateUI();
                     maybeTriggerAI();
-                } else {
-                    nextTurn();
+                    return;
                 }
+                nextTurn();
             }
 
-            function rollDice(playerId) {
+            function rollDice(playerId, forcedValue = null) {
                 if (state.phase !== 'roll' || state.turn !== playerId) return;
                 if (state.winner && !continueAfterWin && winnersOrder.length >= state.activePlayers.length - 1) return;
+                if (state.mode === 'online' && !isApplyingRemote && onlineRole && playerId !== onlineRole) return;
                 saveSnapshot();
                 const btn = document.getElementById(`btn-roll-${playerId}`);
-                const value = Math.floor(Math.random() * 6) + 1;
+                const value = forcedValue !== null ? forcedValue : Math.floor(Math.random() * 6) + 1;
+
+                if (state.mode === 'online' && !isApplyingRemote && peerConn && peerConn.open) {
+                    peerConn.send({ type: 'ROLL', playerId, value });
+                }
+
                 btn.disabled = true;
                 btn.classList.add('dice-rolling');
                 playRealisticDiceSound();
@@ -1112,6 +1168,108 @@
                 updateUI();
             }
 
+            function setupPeerConnection(conn) {
+                peerConn = conn;
+                conn.on('open', () => {
+                    document.getElementById('online-conn-status').textContent = 'متصل! ابدآ اللعب';
+                    document.getElementById('modal-online').classList.add('hidden');
+                    showToast('تم الاتصال بصديقك! بدأت المباراة');
+                    if (onlineRole === 'red') {
+                        state.playerCount = 2;
+                        state.activePlayers = ['red', 'blue'];
+                        resetGame();
+                    }
+                    updateUI();
+                });
+                conn.on('data', (data) => {
+                    if (!data || !data.type) return;
+                    isApplyingRemote = true;
+                    try {
+                        if (data.type === 'ROLL') rollDice(data.playerId, data.value);
+                        else if (data.type === 'MOVE') executeMove(data.playerId, data.tokenIndex);
+                        else if (data.type === 'RESET') resetGame();
+                    } finally {
+                        isApplyingRemote = false;
+                    }
+                });
+                conn.on('close', () => {
+                    document.getElementById('online-conn-status').textContent = 'انقطع الاتصال';
+                    showToast('انقطع اتصال صديقك');
+                });
+            }
+
+            function leaveOnlineMode() {
+                if (peerConn) { try { peerConn.close(); } catch (_) {} peerConn = null; }
+                if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
+                onlineRole = null;
+                onlineRoomId = '';
+                state.mode = 'pvp';
+                document.getElementById('online-banner').classList.add('hidden');
+                document.getElementById('mode-subtitle').textContent = `لعب محلي • ${state.playerCount} لاعبين • قانون مغربي`;
+                showToast('تم الخروج من الغرفة الأونلاين');
+                updateUI();
+            }
+
+            function createOnlineRoom() {
+                const msgEl = document.getElementById('online-modal-msg');
+                msgEl.classList.remove('hidden');
+                msgEl.textContent = 'جاري إنشاء الغرفة...';
+                const shortCode = 'HP' + Math.floor(1000 + Math.random() * 9000);
+                onlineRoomId = shortCode;
+                onlineRole = 'red';
+                state.mode = 'online';
+                state.playerCount = 2;
+                state.activePlayers = ['red', 'blue'];
+
+                if (peer) { try { peer.destroy(); } catch (_) {} }
+                peer = new Peer(shortCode);
+                peer.on('open', () => {
+                    document.getElementById('online-room-code').textContent = shortCode;
+                    document.getElementById('online-conn-status').textContent = 'بانتظار دخول صديقك...';
+                    document.getElementById('online-banner').classList.remove('hidden');
+                    document.getElementById('mode-subtitle').textContent = 'أونلاين • أنت الأحمر';
+                    document.getElementById('modal-online').classList.add('hidden');
+                    msgEl.classList.add('hidden');
+                    resetGame();
+                    showToast(`تم إنشاء الغرفة: ${shortCode}`);
+                });
+                peer.on('connection', (conn) => setupPeerConnection(conn));
+                peer.on('error', () => {
+                    msgEl.textContent = 'تعذر إنشاء الغرفة، حاول مجدداً.';
+                });
+            }
+
+            function joinOnlineRoom(code) {
+                const clean = (code || '').trim().toUpperCase();
+                const msgEl = document.getElementById('online-modal-msg');
+                if (!clean) {
+                    msgEl.classList.remove('hidden');
+                    msgEl.textContent = 'أدخل رمز الغرفة أولاً';
+                    return;
+                }
+                msgEl.classList.remove('hidden');
+                msgEl.textContent = 'جاري الاتصال بالغرفة...';
+                onlineRoomId = clean;
+                onlineRole = 'blue';
+                state.mode = 'online';
+                state.playerCount = 2;
+                state.activePlayers = ['red', 'blue'];
+
+                if (peer) { try { peer.destroy(); } catch (_) {} }
+                peer = new Peer();
+                peer.on('open', () => {
+                    document.getElementById('online-room-code').textContent = clean;
+                    document.getElementById('online-conn-status').textContent = 'جاري الاتصال...';
+                    document.getElementById('online-banner').classList.remove('hidden');
+                    document.getElementById('mode-subtitle').textContent = 'أونلاين • أنت الأزرق';
+                    const conn = peer.connect(clean);
+                    setupPeerConnection(conn);
+                });
+                peer.on('error', () => {
+                    msgEl.textContent = 'تأكد من صحة رمز الغرفة وحاول مرة أخرى.';
+                });
+            }
+
             ['red', 'green', 'blue', 'yellow'].forEach(pid => {
                 document.getElementById(`dice-cube-${pid}`).innerHTML = buildDiceCubeHTML();
                 setCubeFace(pid, 1);
@@ -1156,7 +1314,25 @@
                 updateUI();
             });
             document.getElementById('btn-open-online').addEventListener('click', () => {
-                showToast('الوضع الأونلاين قيد التطوير — يمكنك اللعب محلياً أو ضد الهاتف الآن');
+                document.getElementById('modal-online').classList.remove('hidden');
+            });
+            document.getElementById('close-online').addEventListener('click', () => {
+                document.getElementById('modal-online').classList.add('hidden');
+            });
+            document.getElementById('btn-create-online').addEventListener('click', createOnlineRoom);
+            document.getElementById('btn-join-online').addEventListener('click', () => {
+                joinOnlineRoom(document.getElementById('input-online-code').value);
+            });
+            document.getElementById('btn-leave-online').addEventListener('click', leaveOnlineMode);
+            document.getElementById('btn-copy-room-link').addEventListener('click', () => {
+                const url = `${window.location.origin}${window.location.pathname}?room=${onlineRoomId}`;
+                const temp = document.createElement('textarea');
+                temp.value = url;
+                document.body.appendChild(temp);
+                temp.select();
+                document.execCommand('copy');
+                document.body.removeChild(temp);
+                showToast('تم نسخ رابط الدعوة! أرسله لصديقك في واتساب');
             });
             document.getElementById('btn-rules').addEventListener('click', () => {
                 document.getElementById('modal-rules').classList.remove('hidden');
@@ -1178,6 +1354,12 @@
 
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('./sw.js').catch(() => {});
+            }
+
+            const roomParam = new URLSearchParams(window.location.search).get('room');
+            if (roomParam) {
+                document.getElementById('input-online-code').value = roomParam;
+                setTimeout(() => joinOnlineRoom(roomParam), 600);
             }
 
             renderStaticBoard();
