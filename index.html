@@ -311,7 +311,7 @@
                 <button id="close-online" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
             </div>
             <p class="text-xs text-slate-300 mb-4 leading-relaxed">
-                أنشئ غرفة وأرسل الرابط أو الرمز لصديقك عبر واتساب. ستلعب أنت باللون <strong class="text-red-400">الأحمر</strong> وصديقك باللون <strong class="text-sky-400">الأزرق</strong>.
+                أنشئ غرفة وأرسل الرابط أو الرمز لصديقك عبر واتساب. ستلعب أنت باللون <strong class="text-red-400">الأحمر</strong> وصديقك باللون <strong class="text-sky-400">الأزرق</strong> (بواجهة معدولة وواضحة لديه بدون قلب للكتابة).
             </p>
             <button id="btn-create-online" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg transition mb-3">
                 إنشاء غرفة جديدة
@@ -1171,7 +1171,9 @@
             function setupPeerConnection(conn) {
                 peerConn = conn;
                 conn.on('open', () => {
-                    document.getElementById('online-conn-status').textContent = 'متصل! ابدآ اللعب';
+                    const roleText = onlineRole === 'red' ? 'أنت الأحمر' : 'أنت الأزرق (واجهة معدولة)';
+                    document.getElementById('online-conn-status').textContent = `متصل! ${roleText}`;
+                    document.getElementById('mode-subtitle').textContent = `أونلاين • ${roleText}`;
                     document.getElementById('modal-online').classList.add('hidden');
                     showToast('تم الاتصال بصديقك! بدأت المباراة');
                     if (onlineRole === 'red') {
@@ -1259,9 +1261,9 @@
                 peer = new Peer();
                 peer.on('open', () => {
                     document.getElementById('online-room-code').textContent = clean;
-                    document.getElementById('online-conn-status').textContent = 'جاري الاتصال...';
+                    document.getElementById('online-conn-status').textContent = 'جاري الاتصال... (واجهة معدولة بالأزرق)';
                     document.getElementById('online-banner').classList.remove('hidden');
-                    document.getElementById('mode-subtitle').textContent = 'أونلاين • أنت الأزرق';
+                    document.getElementById('mode-subtitle').textContent = 'أونلاين • أنت الأزرق (معدول)';
                     const conn = peer.connect(clean);
                     setupPeerConnection(conn);
                 });
