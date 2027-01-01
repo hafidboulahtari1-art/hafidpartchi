@@ -53,7 +53,6 @@
             border-color: #facc15;
             background: rgba(2, 6, 23, 0.95);
         }
-        /* إطار خشبي عريض ومنقوش للبارتشي */
         .board-wrapper {
             width: 100%;
             max-width: 660px;
@@ -80,8 +79,6 @@
             background: #fffbeb;
             box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
         }
-
-        /* النرد ثلاثي الأبعاد داخل وسط كل منزل (منازل 240x240 من 740 => 16.22% و 83.78%) */
         .home-dice-overlay {
             position: absolute;
             z-index: 25;
@@ -207,7 +204,6 @@
         </div>
     </div>
 
-    <!-- أزرار أسماء اللاعبين في الأعلى (الأخضر والأزرق) -->
     <div class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-green" class="player-dock hidden rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -227,7 +223,6 @@
         </div>
     </div>
 
-    <!-- اللوح داخل الإطار الخشبي المنقوش -->
     <div class="board-wrapper mb-2">
         <div class="board-inner">
             <svg id="board-svg" viewBox="0 0 740 740" class="w-full h-full block select-none">
@@ -249,7 +244,6 @@
         </div>
     </div>
 
-    <!-- أزرار أسماء اللاعبين في الأسفل (الأحمر والأصفر) -->
     <div class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-red" class="player-dock rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -289,7 +283,7 @@
                 <li><strong>الرقم 6:</strong> يعطيك دوراً إضافياً، وإذا خرجت جميع أقراصك تتحرك <strong>12 خانة</strong>.</li>
                 <li><strong>3 ستات متتالية:</strong> يرجع آخر قرص تحرك إلى الدار (ما لم يدخل الممر النهائي).</li>
                 <li><strong>المشاركة والطرد:</strong> يمكن للمنافس الدخول معك في المربع، وعند دخول القرص الثالث (أو الأكل في خانة غير آمنة) يُطرد المنافس.</li>
-                <li><strong>السدود:</strong> قرصان من نفس الشكل يغلقان الطريق ولا يمر المنافس إلا بعد فتح السد برقم 6.</li>
+                <li><strong>السدود:</strong> قرصان يغلقان الطريق ولا يمر المنافس إلا بعد فتح السد برقم 6.</li>
             </ul>
         </div>
     </div>
@@ -402,47 +396,103 @@
             const winnersOrder = [];
             let continueAfterWin = false;
 
+            function ensureAudioCtx() {
+                if (!soundEnabled) return null;
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                return audioCtx;
+            }
+
             function playRealisticDiceSound() {
-                if (!soundEnabled) return;
                 try {
-                    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                    if (audioCtx.state === 'suspended') audioCtx.resume();
-                    const now = audioCtx.currentTime;
+                    const ctx = ensureAudioCtx();
+                    if (!ctx) return;
+                    const now = ctx.currentTime;
                     const hits = [0, 0.09, 0.17, 0.27, 0.39, 0.54, 0.67];
                     hits.forEach((offset, i) => {
                         const t = now + offset;
                         const vol = 0.28 * Math.pow(0.76, i);
-                        const osc = audioCtx.createOscillator();
-                        const gain = audioCtx.createGain();
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
                         osc.type = 'triangle';
                         osc.frequency.setValueAtTime(165 + (Math.random() * 65 - 20), t);
                         osc.frequency.exponentialRampToValueAtTime(68, t + 0.045);
                         gain.gain.setValueAtTime(vol, t);
                         gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
                         osc.connect(gain);
-                        gain.connect(audioCtx.destination);
+                        gain.connect(ctx.destination);
                         osc.start(t);
                         osc.stop(t + 0.06);
 
-                        const bufferSize = Math.floor(audioCtx.sampleRate * 0.03);
-                        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                        const bufferSize = Math.floor(ctx.sampleRate * 0.03);
+                        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
                         const data = buffer.getChannelData(0);
                         for (let j = 0; j < bufferSize; j++) {
                             data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (bufferSize * 0.25));
                         }
-                        const noise = audioCtx.createBufferSource();
+                        const noise = ctx.createBufferSource();
                         noise.buffer = buffer;
-                        const filter = audioCtx.createBiquadFilter();
+                        const filter = ctx.createBiquadFilter();
                         filter.type = 'bandpass';
                         filter.frequency.value = 1800 + Math.random() * 900;
                         filter.Q.value = 2.4;
-                        const nGain = audioCtx.createGain();
+                        const nGain = ctx.createGain();
                         nGain.gain.setValueAtTime(vol * 0.9, t);
                         nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
                         noise.connect(filter);
                         filter.connect(nGain);
-                        nGain.connect(audioCtx.destination);
+                        nGain.connect(ctx.destination);
                         noise.start(t);
+                    });
+                } catch (_) {}
+            }
+
+            /* صوت طرد مرح (صفير هبوط سريع + ضحكة متقطعة مُولّدة صوتياً) */
+            function playCaptureLaughSound() {
+                try {
+                    const ctx = ensureAudioCtx();
+                    if (!ctx) return;
+                    const now = ctx.currentTime;
+
+                    // 1. صوت الطرد/الإرجاع السريع للدار
+                    const slideOsc = ctx.createOscillator();
+                    const slideGain = ctx.createGain();
+                    slideOsc.type = 'sawtooth';
+                    slideOsc.frequency.setValueAtTime(520, now);
+                    slideOsc.frequency.exponentialRampToValueAtTime(135, now + 0.26);
+                    slideGain.gain.setValueAtTime(0.18, now);
+                    slideGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    slideOsc.connect(slideGain);
+                    slideGain.connect(ctx.destination);
+                    slideOsc.start(now);
+                    slideOsc.stop(now + 0.29);
+
+                    // 2. ضحكة قصيرة متقطعة (ها-ها-ها-ها)
+                    const syllables = [0.24, 0.37, 0.50, 0.63];
+                    syllables.forEach((offset, idx) => {
+                        const t = now + offset;
+                        const baseFreq = 310 + idx * 24;
+                        const osc = ctx.createOscillator();
+                        const formant = ctx.createBiquadFilter();
+                        const gain = ctx.createGain();
+
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(baseFreq, t);
+                        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, t + 0.095);
+
+                        formant.type = 'bandpass';
+                        formant.frequency.setValueAtTime(1050 + idx * 90, t);
+                        formant.Q.value = 3.2;
+
+                        gain.gain.setValueAtTime(0.001, t);
+                        gain.gain.linearRampToValueAtTime(0.26, t + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.105);
+
+                        osc.connect(formant);
+                        formant.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(t);
+                        osc.stop(t + 0.11);
                     });
                 } catch (_) {}
             }
@@ -617,11 +667,9 @@
             function isBarrierAt(trackIdx, ownerFilter = null) {
                 const list = getTokensAtTrackIndex(trackIdx);
                 if (ownerFilter) {
-                    // اللاعب مشارك في سد إذا كان لديه قرصان في المربع أو قرص واحد مع قرص منافس
                     const hasOwn = list.some(t => t.playerId === ownerFilter);
                     return hasOwn && list.length >= 2;
                 }
-                // أي قرصين في مربع واحد (متشابهين أو مختلفين) يغلقان الطريق
                 return list.length >= 2;
             }
 
@@ -642,7 +690,6 @@
                     }
                 }
 
-                // التحقق من وجود سد (قرصان من نفس اللون أو لونين مختلفين) يشارك فيه اللاعب لفتحه إجبارياً عند ظهور 6
                 let mustBreakBarrier = false;
                 if (!isBonus && steps === 6) {
                     for (let i = 0; i < tokens.length; i++) {
@@ -676,7 +723,6 @@
                     if (!blocked) moves.push({ tokenIndex: idx, type: 'move', target, stepsUsed: effectiveSteps });
                 });
 
-                // في حال كان فتح السد مسدوداً تماماً، نسمح بباقي الحركات القانونية لتجنب توقف اللعب
                 if (mustBreakBarrier && moves.length === 0) {
                     tokens.forEach((pos, idx) => {
                         if (pos === -1 || pos === 71) return;
@@ -697,7 +743,6 @@
                 return moves;
             }
 
-            /* توزيع الأقراص المتساوية داخل نفس المربع بحيث لا يختفي أي قرص تحت الآخر */
             function getDistributedCoords(cellKey, indexInCell, totalInCell, pid, tIdx, pos) {
                 if (pos === -1) return { x: HOME_SPOTS[pid][tIdx].x, y: HOME_SPOTS[pid][tIdx].y, r: 17.5 };
                 if (pos === 71) return { x: FINISH_SPOTS[pid][tIdx].x, y: FINISH_SPOTS[pid][tIdx].y, r: 15 };
@@ -713,24 +758,19 @@
                 const cx = cell.x + cell.w / 2;
                 const cy = cell.y + cell.h / 2;
 
-                if (totalInCell <= 1) {
-                    return { x: cx, y: cy, r: 17.5 };
-                }
+                if (totalInCell <= 1) return { x: cx, y: cy, r: 17.5 };
 
                 if (totalInCell === 2) {
                     const offset = indexInCell === 0 ? -1 : 1;
                     if (cell.orient === 'h') {
-                        // شريط أفقي: إبقاء القرصين بنفس الحجم الكبير (17.5) وإزاحتهما أفقياً بوضوح
                         const dx = Math.max(11, Math.min(18, cell.w * 0.21));
                         return { x: cx + offset * dx, y: cy, r: 17.5 };
                     } else {
-                        // شريط عمودي: إبقاء القرصين بنفس الحجم الكبير (17.5) وإزاحتهما عمودياً بوضوح
                         const dy = Math.max(11, Math.min(16, cell.h * 0.22));
                         return { x: cx, y: cy + offset * dy, r: 17.5 };
                     }
                 }
 
-                // 3 أقراص أو أكثر: شبكة متوازنة مع الحفاظ على حجم واضح
                 const gridOffsets = [
                     { dx: -13, dy: -8 },
                     { dx:  13, dy: -8 },
@@ -787,7 +827,6 @@
                 const legalMoves = state.phase === 'move' ? getLegalMoves(state.turn, state.bonusSteps > 0 ? state.bonusSteps : state.dice) : [];
                 const movableSet = new Set(legalMoves.map(m => `${state.turn}-${m.tokenIndex}`));
 
-                // تجميع الأقراص الموجودة في نفس المربع
                 const cellGroups = {};
                 state.activePlayers.forEach(pid => {
                     state.tokens[pid].forEach((pos, idx) => {
@@ -957,7 +996,8 @@
                             foes.forEach(f => state.tokens[f.playerId][f.tokenIndex] = -1);
                             state.bonusSteps = 20;
                             gotBonus = true;
-                            showToast(`أكلت قرص المنافس! +20 خطوة`);
+                            playCaptureLaughSound();
+                            showToast(`😂 طردت قرص المنافس إلى بيته! +20 خطوة`);
                         }
                     }
                 }
