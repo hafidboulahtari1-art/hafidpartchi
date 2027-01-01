@@ -79,6 +79,17 @@
             overflow: hidden;
             background: #fffbeb;
             box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
+            transition: transform 0.35s ease;
+        }
+        /* دوران اللوح 180 درجة لصديقك (الأزرق) في الأونلاين */
+        .board-rotated-180 {
+            transform: rotate(180deg);
+        }
+        .board-rotated-180 .home-dice-overlay {
+            transform: translate(-50%, -50%) rotate(180deg);
+        }
+        .board-rotated-180 .home-dice-overlay:active:not(:disabled) {
+            transform: translate(-50%, -50%) rotate(180deg) scale(0.92);
         }
         .home-dice-overlay {
             position: absolute;
@@ -238,7 +249,7 @@
 
     <!-- Main Game Board -->
     <div class="board-wrapper mb-2">
-        <div class="board-inner">
+        <div id="board-inner" class="board-inner">
             <svg id="board-svg" viewBox="0 0 740 740" class="w-full h-full block select-none">
                 <g id="board-static-layer"></g>
                 <g id="board-tokens-layer"></g>
@@ -311,7 +322,7 @@
                 <button id="close-online" class="text-slate-400 hover:text-white text-xl font-bold">&times;</button>
             </div>
             <p class="text-xs text-slate-300 mb-4 leading-relaxed">
-                أنشئ غرفة وأرسل الرابط أو الرمز لصديقك عبر واتساب. ستلعب أنت باللون <strong class="text-red-400">الأحمر</strong> وصديقك باللون <strong class="text-sky-400">الأزرق</strong> (بواجهة معدولة وواضحة لديه بدون قلب للكتابة).
+                أنشئ غرفة وأرسل الرابط أو الرمز لصديقك عبر واتساب. ستلعب أنت باللون <strong class="text-red-400">الأحمر</strong> وصديقك باللون <strong class="text-sky-400">الأزرق</strong> (مع دوران اللوح ليكون بيته في الأسفل على اليمين وبيتك في الأعلى على اليسار، مع بقاء الكتابة والأرقام معدولة).
             </p>
             <button id="btn-create-online" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg transition mb-3">
                 إنشاء غرفة جديدة
@@ -442,6 +453,10 @@
             let onlineRole = null;
             let onlineRoomId = '';
             let isApplyingRemote = false;
+
+            function isBluePerspective() {
+                return state.mode === 'online' && onlineRole === 'blue';
+            }
 
             function ensureAudioCtx() {
                 if (!soundEnabled) return null;
@@ -608,6 +623,7 @@
             function renderStaticBoard() {
                 const g = document.getElementById('board-static-layer');
                 const mx = H, my = H, ms = C;
+                const upright = isBluePerspective();
                 let html = `
                     <defs>
                         <linearGradient id="blend-67" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -663,7 +679,8 @@
                     const num = idx + 1;
                     const nx = cell.orient === 'h' ? cell.x + 14 : cell.x + cell.w / 2;
                     const ny = cell.orient === 'h' ? cell.y + cell.h / 2 + 4.5 : cell.y + 14;
-                    html += `<text x="${nx}" y="${ny}" text-anchor="middle" font-size="13" font-weight="900" fill="${textColor}" opacity="0.96">${num}</text>`;
+                    const rotAttr = upright ? ` transform="rotate(180 ${nx} ${ny})"` : '';
+                    html += `<text x="${nx}" y="${ny}"${rotAttr} text-anchor="middle" font-size="13" font-weight="900" fill="${textColor}" opacity="0.96">${num}</text>`;
                 });
 
                 const laneColors = { red: '#dc2626', blue: '#0284c7', green: '#16a34a', yellow: '#eab308' };
@@ -825,8 +842,9 @@
                 return { x: cx + off.dx, y: cy + off.dy, r: 15.5 };
             }
 
-            function renderToken3D(pid, tIdx, cx, cy, r, movable) {
+            function renderToken3D(pid, tIdx, cx, cy, r, movable, upright) {
                 const scale = r / 17.5;
+                const innerRot = upright ? 'rotate(180)' : '';
                 let inner = '';
                 if (pid === 'red') {
                     inner = `
@@ -861,7 +879,7 @@
                 }
                 return `
                     <g class="token-group ${movable ? 'token-movable' : ''}" transform="translate(${cx}, ${cy}) scale(${scale.toFixed(3)})" data-player="${pid}" data-idx="${tIdx}" filter="url(#token-shadow-3d)">
-                        <g class="token-inner">${inner}</g>
+                        <g class="token-inner" transform="${innerRot}">${inner}</g>
                     </g>
                 `;
             }
@@ -870,13 +888,13 @@
                 const layer = document.getElementById('board-tokens-layer');
                 if (!layer) return;
 
+                const upright = isBluePerspective();
                 const steps = state.bonusSteps > 0 ? state.bonusSteps : state.dice;
                 const legalMoves = (state.phase === 'move' && steps && !isAIPlayer(state.turn) && !(state.mode === 'online' && onlineRole && state.turn !== onlineRole))
                     ? getLegalMoves(state.turn, steps)
                     : [];
                 const movableSet = new Set(legalMoves.map(m => m.tokenIndex));
 
-                // تجميع الأقراص الموجودة في نفس المربع لتوزيعها بوضوح
                 const groups = new Map();
                 state.activePlayers.forEach(pid => {
                     state.tokens[pid].forEach((pos, tIdx) => {
@@ -898,7 +916,7 @@
                         const { pid, tIdx, pos } = item;
                         const movable = pid === state.turn && movableSet.has(tIdx);
                         const { x, y, r } = getDistributedCoords(key, indexInCell, total, pid, tIdx, pos);
-                        parts.push(renderToken3D(pid, tIdx, x, y, r, movable));
+                        parts.push(renderToken3D(pid, tIdx, x, y, r, movable, upright));
                     });
                 });
 
@@ -921,33 +939,20 @@
                 const bottomRow = document.getElementById('bottom-docks-row');
                 const dockRed = document.getElementById('dock-red');
                 const dockBlue = document.getElementById('dock-blue');
-                const btnRed = document.getElementById('btn-roll-red');
-                const btnBlue = document.getElementById('btn-roll-blue');
+                const boardInner = document.getElementById('board-inner');
                 const turnBar = document.getElementById('turn-bar');
 
-                const isBluePerspective = state.mode === 'online' && onlineRole === 'blue';
+                const blueView = isBluePerspective();
+                boardInner.classList.toggle('board-rotated-180', blueView);
+                renderStaticBoard();
 
-                if (isBluePerspective) {
-                    // وضع بطاقة الأزرق (الصديق) في الأسفل وبطاقة الأحمر في الأعلى بدون قلب الكتابة
+                if (blueView) {
                     if (dockBlue.parentElement !== bottomRow) bottomRow.prepend(dockBlue);
                     if (dockRed.parentElement !== topRow) topRow.prepend(dockRed);
-
-                    // تبديل أماكن أزرار النرد داخل اللوح ليكون نرد الأزرق في الأسفل يمين ونرد الأحمر في الأعلى يسار
-                    btnBlue.classList.remove('home-dice-blue');
-                    btnBlue.classList.add('home-dice-red');
-                    btnRed.classList.remove('home-dice-red');
-                    btnRed.classList.add('home-dice-blue');
-
                     turnBar.style.borderColor = 'rgba(56, 189, 248, 0.55)';
                 } else {
                     if (dockBlue.parentElement !== topRow) topRow.prepend(dockBlue);
                     if (dockRed.parentElement !== bottomRow) bottomRow.prepend(dockRed);
-
-                    btnBlue.classList.remove('home-dice-red');
-                    btnBlue.classList.add('home-dice-blue');
-                    btnRed.classList.remove('home-dice-blue');
-                    btnRed.classList.add('home-dice-red');
-
                     turnBar.style.borderColor = 'rgba(255, 255, 255, 0.12)';
                 }
             }
@@ -1222,7 +1227,7 @@
             function setupPeerConnection(conn) {
                 peerConn = conn;
                 conn.on('open', () => {
-                    const roleText = onlineRole === 'red' ? 'أنت الأحمر' : 'أنت الأزرق (واجهة معدولة)';
+                    const roleText = onlineRole === 'red' ? 'أنت الأحمر' : 'أنت الأزرق (اللوح معكوس لجهتك)';
                     document.getElementById('online-conn-status').textContent = `متصل! ${roleText}`;
                     document.getElementById('mode-subtitle').textContent = `أونلاين • ${roleText}`;
                     document.getElementById('modal-online').classList.add('hidden');
@@ -1312,9 +1317,9 @@
                 peer = new Peer();
                 peer.on('open', () => {
                     document.getElementById('online-room-code').textContent = clean;
-                    document.getElementById('online-conn-status').textContent = 'جاري الاتصال... (واجهة معدولة بالأزرق)';
+                    document.getElementById('online-conn-status').textContent = 'جاري الاتصال... (اللوح معكوس لجهتك)';
                     document.getElementById('online-banner').classList.remove('hidden');
-                    document.getElementById('mode-subtitle').textContent = 'أونلاين • أنت الأزرق (معدول)';
+                    document.getElementById('mode-subtitle').textContent = 'أونلاين • أنت الأزرق';
                     const conn = peer.connect(clean);
                     setupPeerConnection(conn);
                 });
