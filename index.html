@@ -81,7 +81,6 @@
             box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.45);
             transition: transform 0.35s ease;
         }
-        /* دوران اللوح 180 درجة لصديقك (الأزرق) في الأونلاين */
         .board-rotated-180 {
             transform: rotate(180deg);
         }
@@ -222,12 +221,12 @@
             <span id="online-conn-status" class="text-slate-200 font-bold">جاري انتظار صديقك...</span>
         </div>
         <div class="flex items-center gap-1.5">
+            <button id="btn-force-sync" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-[11px] font-bold text-white">🔄 تحديث</button>
             <button id="btn-copy-room-link" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-bold text-white">نسخ رابط الدعوة</button>
             <button id="btn-leave-online" class="px-2 py-1 rounded-lg bg-rose-900/80 hover:bg-rose-800 text-[11px] font-bold text-rose-200">خروج</button>
         </div>
     </div>
 
-    <!-- Top Player Docks Container -->
     <div id="top-docks-row" class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-blue" class="player-dock rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -247,14 +246,12 @@
         </div>
     </div>
 
-    <!-- Main Game Board -->
     <div class="board-wrapper mb-2">
         <div id="board-inner" class="board-inner">
             <svg id="board-svg" viewBox="0 0 740 740" class="w-full h-full block select-none">
                 <g id="board-static-layer"></g>
                 <g id="board-tokens-layer"></g>
             </svg>
-            <!-- 3D Dice Overlays inside each home -->
             <button id="btn-roll-red" class="home-dice-overlay home-dice-red" aria-label="رمي نرد الأحمر">
                 <div id="dice-cube-red" class="dice-cube"></div>
             </button>
@@ -270,7 +267,6 @@
         </div>
     </div>
 
-    <!-- Bottom Player Docks Container -->
     <div id="bottom-docks-row" class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-red" class="player-dock rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
@@ -453,108 +449,9 @@
             let onlineRole = null;
             let onlineRoomId = '';
             let isApplyingRemote = false;
-
-            function isBluePerspective() {
-                return state.mode === 'online' && onlineRole === 'blue';
-            }
-
-            function ensureAudioCtx() {
-                if (!soundEnabled) return null;
-                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-                return audioCtx;
-            }
-
-            function playRealisticDiceSound() {
-                try {
-                    const ctx = ensureAudioCtx();
-                    if (!ctx) return;
-                    const now = ctx.currentTime;
-                    const hits = [0, 0.09, 0.17, 0.27, 0.39, 0.54, 0.67];
-                    hits.forEach((offset, i) => {
-                        const t = now + offset;
-                        const vol = 0.28 * Math.pow(0.76, i);
-                        const osc = ctx.createOscillator();
-                        const gain = ctx.createGain();
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(165 + (Math.random() * 65 - 20), t);
-                        osc.frequency.exponentialRampToValueAtTime(68, t + 0.045);
-                        gain.gain.setValueAtTime(vol, t);
-                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.055);
-                        osc.connect(gain);
-                        gain.connect(ctx.destination);
-                        osc.start(t);
-                        osc.stop(t + 0.06);
-
-                        const bufferSize = Math.floor(ctx.sampleRate * 0.03);
-                        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
-                        const data = buffer.getChannelData(0);
-                        for (let j = 0; j < bufferSize; j++) {
-                            data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (bufferSize * 0.25));
-                        }
-                        const noise = ctx.createBufferSource();
-                        noise.buffer = buffer;
-                        const filter = ctx.createBiquadFilter();
-                        filter.type = 'bandpass';
-                        filter.frequency.value = 1800 + Math.random() * 900;
-                        filter.Q.value = 2.4;
-                        const nGain = ctx.createGain();
-                        nGain.gain.setValueAtTime(vol * 0.9, t);
-                        nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
-                        noise.connect(filter);
-                        filter.connect(nGain);
-                        nGain.connect(ctx.destination);
-                        noise.start(t);
-                    });
-                } catch (_) {}
-            }
-
-            function playCaptureLaughSound() {
-                try {
-                    const ctx = ensureAudioCtx();
-                    if (!ctx) return;
-                    const now = ctx.currentTime;
-
-                    const slideOsc = ctx.createOscillator();
-                    const slideGain = ctx.createGain();
-                    slideOsc.type = 'sawtooth';
-                    slideOsc.frequency.setValueAtTime(520, now);
-                    slideOsc.frequency.exponentialRampToValueAtTime(135, now + 0.26);
-                    slideGain.gain.setValueAtTime(0.18, now);
-                    slideGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-                    slideOsc.connect(slideGain);
-                    slideGain.connect(ctx.destination);
-                    slideOsc.start(now);
-                    slideOsc.stop(now + 0.29);
-
-                    const syllables = [0.24, 0.37, 0.50, 0.63];
-                    syllables.forEach((offset, idx) => {
-                        const t = now + offset;
-                        const baseFreq = 310 + idx * 24;
-                        const osc = ctx.createOscillator();
-                        const formant = ctx.createBiquadFilter();
-                        const gain = ctx.createGain();
-
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(baseFreq, t);
-                        osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.72, t + 0.095);
-
-                        formant.type = 'bandpass';
-                        formant.frequency.setValueAtTime(1050 + idx * 90, t);
-                        formant.Q.value = 3.2;
-
-                        gain.gain.setValueAtTime(0.001, t);
-                        gain.gain.linearRampToValueAtTime(0.26, t + 0.02);
-                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.105);
-
-                        osc.connect(formant);
-                        formant.connect(gain);
-                        gain.connect(ctx.destination);
-                        osc.start(t);
-                        osc.stop(t + 0.11);
-                    });
-                } catch (_) {}
-            }
+            let isRollingAnim = false;
+            let syncVersion = 0;
+            let syncHeartbeatTimer = null;
 
             let state = {
                 playerCount: 2,
@@ -572,10 +469,93 @@
                     blue: [-1, -1, -1, -1],
                     yellow: [-1, -1, -1, -1]
                 },
-                mode: 'pvp2',
+                mode: 'pvp',
                 statusMsg: 'ارمِ النرد للبدء! (تحتاج 5 للخروج)',
                 winner: null
             };
+
+            function isBluePerspective() {
+                return state.mode === 'online' && onlineRole === 'blue';
+            }
+
+            function ensureAudioCtx() {
+                if (!soundEnabled) return null;
+                try {
+                    if (!audioCtx) {
+                        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                        if (AudioCtx) audioCtx = new AudioCtx();
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(() => {});
+                    }
+                } catch (_) {}
+                return audioCtx;
+            }
+
+            function playRealisticDiceSound() {
+                const ctx = ensureAudioCtx();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    for (let i = 0; i < 4; i++) {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(180 + Math.random() * 140, now + i * 0.09);
+                        osc.frequency.exponentialRampToValueAtTime(75, now + i * 0.09 + 0.055);
+                        gain.gain.setValueAtTime(0.14, now + i * 0.09);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.06);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + i * 0.09);
+                        osc.stop(now + i * 0.09 + 0.065);
+                    }
+                } catch (_) {}
+            }
+
+            function playCaptureLaughSound() {
+                const ctx = ensureAudioCtx();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    [520, 620, 560, 700].forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.11);
+                        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + i * 0.11 + 0.09);
+                        gain.gain.setValueAtTime(0.15, now + i * 0.11);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.1);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + i * 0.11);
+                        osc.stop(now + i * 0.11 + 0.105);
+                    });
+                } catch (_) {}
+            }
+
+            const PEER_CONFIG = {
+                config: {
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' },
+                        { urls: 'stun:stun2.l.google.com:19302' }
+                    ]
+                }
+            };
+            function sendOnlineSync(increment = true) {
+                if (state.mode !== 'online' || !peerConn || !peerConn.open) return;
+                if (increment) syncVersion += 1;
+                try {
+                    peerConn.send({
+                        type: 'SYNC_STATE',
+                        syncVersion,
+                        state: JSON.parse(JSON.stringify(state)),
+                        winnersOrder: [...winnersOrder],
+                        continueAfterWin
+                    });
+                } catch (_) {}
+            }
 
             function getPlayerDisplayName(playerId) {
                 const input = document.getElementById(`name-${playerId}`);
@@ -975,13 +955,14 @@
                     dock.classList.toggle('hidden', !active);
                     btn.classList.toggle('hidden', !active);
                     dock.classList.toggle('player-dock-active', active && state.turn === pid && !finishedAll);
-                    btn.classList.toggle('home-dice-active', active && state.turn === pid && state.phase === 'roll' && !finishedAll && !blockedByOnline);
-                    btn.disabled = !(active && state.turn === pid && state.phase === 'roll' && !finishedAll && !blockedByOnline && (!state.winner || continueAfterWin || !gameEndedForAll));
+                    btn.classList.toggle('home-dice-active', active && state.turn === pid && state.phase === 'roll' && !finishedAll && !blockedByOnline && !isRollingAnim);
+                    btn.disabled = !(active && state.turn === pid && state.phase === 'roll' && !finishedAll && !blockedByOnline && !isRollingAnim && (!state.winner || continueAfterWin || !gameEndedForAll));
                     if (active) {
                         const finished = state.tokens[pid].filter(p => p === 71).length;
                         const rankBadge = winnersOrder.includes(pid) ? ` 🏅#${winnersOrder.indexOf(pid) + 1}` : '';
                         document.getElementById(`score-${pid}`).textContent = `${finished}/4${rankBadge}`;
                     }
+                    setCubeFace(pid, state.diceByPlayer[pid] || 1);
                 });
                 renderTokens();
             }
@@ -1005,6 +986,7 @@
                 document.getElementById('modal-win').classList.add('hidden');
                 showToast('تم الرجوع خطوة للوراء');
                 updateUI();
+                sendOnlineSync();
             }
 
             function nextTurn() {
@@ -1023,6 +1005,7 @@
                 state.bonusSteps = 0;
                 state.statusMsg = `دور ${getPlayerDisplayName(state.turn)} - ارمِ النرد!`;
                 updateUI();
+                sendOnlineSync();
                 maybeTriggerAI();
             }
 
@@ -1086,10 +1069,6 @@
                 const move = moves.find(m => m.tokenIndex === tokenIndex);
                 if (!move) return;
 
-                if (state.mode === 'online' && !isApplyingRemote && peerConn && peerConn.open) {
-                    peerConn.send({ type: 'MOVE', playerId, tokenIndex });
-                }
-
                 state.tokens[playerId][tokenIndex] = move.target;
                 state.lastMoved[playerId] = tokenIndex;
 
@@ -1121,6 +1100,7 @@
                             document.getElementById('win-subtitle').textContent = `أنهى ${winnerName} أقراصه أولاً. يمكنك متابعة اللعب مع البقية!`;
                             document.getElementById('modal-win').classList.remove('hidden');
                             updateUI();
+                            sendOnlineSync();
                             return;
                         }
                         if (remainingPlayers.length === 0) {
@@ -1129,6 +1109,7 @@
                             document.getElementById('win-subtitle').textContent = `الترتيب: ${winnersOrder.map((id, i) => `#${i + 1} ${getPlayerDisplayName(id)}`).join(' • ')}`;
                             document.getElementById('modal-win').classList.remove('hidden');
                             updateUI();
+                            sendOnlineSync();
                             return;
                         }
                     }
@@ -1138,6 +1119,7 @@
                     state.phase = 'move';
                     state.statusMsg = `لديك مكافأة +${state.bonusSteps} خطوة!`;
                     updateUI();
+                    sendOnlineSync();
                     maybeTriggerAI();
                     return;
                 }
@@ -1146,6 +1128,7 @@
                     state.phase = 'roll';
                     state.statusMsg = `6! العب مرة أخرى`;
                     updateUI();
+                    sendOnlineSync();
                     maybeTriggerAI();
                     return;
                 }
@@ -1153,22 +1136,20 @@
             }
 
             function rollDice(playerId, forcedValue = null) {
-                if (state.phase !== 'roll' || state.turn !== playerId) return;
+                if (isRollingAnim || state.phase !== 'roll' || state.turn !== playerId) return;
                 if (state.winner && !continueAfterWin && winnersOrder.length >= state.activePlayers.length - 1) return;
                 if (state.mode === 'online' && !isApplyingRemote && onlineRole && playerId !== onlineRole) return;
                 saveSnapshot();
                 const btn = document.getElementById(`btn-roll-${playerId}`);
                 const value = forcedValue !== null ? forcedValue : Math.floor(Math.random() * 6) + 1;
 
-                if (state.mode === 'online' && !isApplyingRemote && peerConn && peerConn.open) {
-                    peerConn.send({ type: 'ROLL', playerId, value });
-                }
-
+                isRollingAnim = true;
                 btn.disabled = true;
                 btn.classList.add('dice-rolling');
                 playRealisticDiceSound();
 
                 setTimeout(() => {
+                    isRollingAnim = false;
                     btn.classList.remove('dice-rolling');
                     setCubeFace(playerId, value);
                     state.dice = value;
@@ -1192,6 +1173,8 @@
                     const moves = getLegalMoves(playerId, value);
                     if (moves.length === 0) {
                         state.statusMsg = `ظهر ${value} - لا توجد حركة متاحة`;
+                        updateUI();
+                        sendOnlineSync();
                         setTimeout(nextTurn, 700);
                     } else if (moves.length === 1) {
                         executeMove(playerId, moves[0].tokenIndex);
@@ -1199,6 +1182,7 @@
                         state.phase = 'move';
                         state.statusMsg = `ظهر ${value} - اختر قرصاً للتحريك`;
                         updateUI();
+                        sendOnlineSync();
                         maybeTriggerAI();
                     }
                 }, 700);
@@ -1208,6 +1192,7 @@
                 historyStack.length = 0;
                 winnersOrder.length = 0;
                 continueAfterWin = false;
+                isRollingAnim = false;
                 state.turn = 'red';
                 state.dice = null;
                 state.phase = 'roll';
@@ -1222,13 +1207,15 @@
                 };
                 state.statusMsg = 'ارمِ النرد للبدء! (تحتاج 5 للخروج)';
                 updateUI();
+                sendOnlineSync();
             }
 
             function setupPeerConnection(conn) {
                 peerConn = conn;
+                if (syncHeartbeatTimer) clearInterval(syncHeartbeatTimer);
                 conn.on('open', () => {
                     const roleText = onlineRole === 'red' ? 'أنت الأحمر' : 'أنت الأزرق (اللوح معكوس لجهتك)';
-                    document.getElementById('online-conn-status').textContent = `متصل! ${roleText}`;
+                    document.getElementById('online-conn-status').textContent = `🟢 متصل! ${roleText}`;
                     document.getElementById('mode-subtitle').textContent = `أونلاين • ${roleText}`;
                     document.getElementById('modal-online').classList.add('hidden');
                     showToast('تم الاتصال بصديقك! بدأت المباراة');
@@ -1236,31 +1223,57 @@
                         state.playerCount = 2;
                         state.activePlayers = ['red', 'blue'];
                         resetGame();
+                    } else {
+                        updateUI();
                     }
-                    updateUI();
+                    syncHeartbeatTimer = setInterval(() => {
+                        if (state.mode === 'online' && peerConn && peerConn.open && !isRollingAnim && state.turn === onlineRole) {
+                            sendOnlineSync(false);
+                        }
+                    }, 3500);
                 });
                 conn.on('data', (data) => {
                     if (!data || !data.type) return;
                     isApplyingRemote = true;
                     try {
-                        if (data.type === 'ROLL') rollDice(data.playerId, data.value);
-                        else if (data.type === 'MOVE') executeMove(data.playerId, data.tokenIndex);
-                        else if (data.type === 'RESET') resetGame();
+                        if (data.type === 'SYNC_STATE' && data.state) {
+                            const incomingVersion = typeof data.syncVersion === 'number' ? data.syncVersion : 0;
+                            if (incomingVersion < syncVersion) return;
+                            syncVersion = incomingVersion;
+                            isRollingAnim = false;
+                            state = data.state;
+                            winnersOrder.length = 0;
+                            if (Array.isArray(data.winnersOrder)) winnersOrder.push(...data.winnersOrder);
+                            continueAfterWin = Boolean(data.continueAfterWin);
+                            updateUI();
+                        } else if (data.type === 'ROLL') {
+                            rollDice(data.playerId, data.value);
+                        } else if (data.type === 'MOVE') {
+                            executeMove(data.playerId, data.tokenIndex);
+                        } else if (data.type === 'RESET') {
+                            resetGame();
+                        }
                     } finally {
                         isApplyingRemote = false;
                     }
                 });
                 conn.on('close', () => {
-                    document.getElementById('online-conn-status').textContent = 'انقطع الاتصال';
+                    if (syncHeartbeatTimer) { clearInterval(syncHeartbeatTimer); syncHeartbeatTimer = null; }
+                    isRollingAnim = false;
+                    document.getElementById('online-conn-status').textContent = '🔴 انقطع الاتصال';
                     showToast('انقطع اتصال صديقك');
+                    updateUI();
                 });
             }
 
             function leaveOnlineMode() {
+                if (syncHeartbeatTimer) { clearInterval(syncHeartbeatTimer); syncHeartbeatTimer = null; }
                 if (peerConn) { try { peerConn.close(); } catch (_) {} peerConn = null; }
                 if (peer) { try { peer.destroy(); } catch (_) {} peer = null; }
                 onlineRole = null;
                 onlineRoomId = '';
+                syncVersion = 0;
+                isRollingAnim = false;
                 state.mode = 'pvp';
                 document.getElementById('online-banner').classList.add('hidden');
                 document.getElementById('mode-subtitle').textContent = `لعب محلي • ${state.playerCount} لاعبين • قانون مغربي`;
@@ -1280,7 +1293,7 @@
                 state.activePlayers = ['red', 'blue'];
 
                 if (peer) { try { peer.destroy(); } catch (_) {} }
-                peer = new Peer(shortCode);
+                peer = new Peer(shortCode, PEER_CONFIG);
                 peer.on('open', () => {
                     document.getElementById('online-room-code').textContent = shortCode;
                     document.getElementById('online-conn-status').textContent = 'بانتظار دخول صديقك...';
@@ -1314,7 +1327,7 @@
                 state.activePlayers = ['red', 'blue'];
 
                 if (peer) { try { peer.destroy(); } catch (_) {} }
-                peer = new Peer();
+                peer = new Peer(undefined, PEER_CONFIG);
                 peer.on('open', () => {
                     document.getElementById('online-room-code').textContent = clean;
                     document.getElementById('online-conn-status').textContent = 'جاري الاتصال... (اللوح معكوس لجهتك)';
@@ -1382,6 +1395,10 @@
                 joinOnlineRoom(document.getElementById('input-online-code').value);
             });
             document.getElementById('btn-leave-online').addEventListener('click', leaveOnlineMode);
+            document.getElementById('btn-force-sync').addEventListener('click', () => {
+                sendOnlineSync(true);
+                showToast('تم إرسال تحديث المزامنة لصديقك');
+            });
             document.getElementById('btn-copy-room-link').addEventListener('click', () => {
                 const url = `${window.location.origin}${window.location.pathname}?room=${onlineRoomId}`;
                 const temp = document.createElement('textarea');
