@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hafidpartchi-v2';
+const CACHE_NAME = 'hafidpartchi-v3';
 // ... existing code ...
 self.addEventListener('fetch', (event) => {
   event.respondWith(
