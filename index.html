@@ -216,8 +216,8 @@
         </div>
     </div>
 
-    <!-- Top Player Docks (Blue & Green) -->
-    <div class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+    <!-- Top Player Docks Container -->
+    <div id="top-docks-row" class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-blue" class="player-dock rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
                 <div class="w-8 h-8 rounded-full bg-[#0072c6] border-2 border-amber-300 flex items-center justify-center text-xs font-black text-amber-200 shrink-0">ⵣ</div>
@@ -259,8 +259,8 @@
         </div>
     </div>
 
-    <!-- Bottom Player Docks (Red & Yellow) -->
-    <div class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+    <!-- Bottom Player Docks Container -->
+    <div id="bottom-docks-row" class="w-full max-w-[660px] grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
         <div id="dock-red" class="player-dock rounded-2xl p-2 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-1 min-w-0">
                 <div class="w-8 h-8 rounded-full bg-[#c1272d] border-2 border-white flex items-center justify-center text-xs font-black text-emerald-400 shrink-0">★</div>
@@ -868,41 +868,92 @@
 
             function renderTokens() {
                 const layer = document.getElementById('board-tokens-layer');
-                const legalMoves = state.phase === 'move' ? getLegalMoves(state.turn, state.bonusSteps > 0 ? state.bonusSteps : state.dice) : [];
-                const movableSet = new Set(legalMoves.map(m => `${state.turn}-${m.tokenIndex}`));
+                if (!layer) return;
 
-                const cellGroups = {};
+                const steps = state.bonusSteps > 0 ? state.bonusSteps : state.dice;
+                const legalMoves = (state.phase === 'move' && steps && !isAIPlayer(state.turn) && !(state.mode === 'online' && onlineRole && state.turn !== onlineRole))
+                    ? getLegalMoves(state.turn, steps)
+                    : [];
+                const movableSet = new Set(legalMoves.map(m => m.tokenIndex));
+
+                // تجميع الأقراص الموجودة في نفس المربع لتوزيعها بوضوح
+                const groups = new Map();
                 state.activePlayers.forEach(pid => {
-                    state.tokens[pid].forEach((pos, idx) => {
+                    state.tokens[pid].forEach((pos, tIdx) => {
                         let key;
-                        if (pos === -1) key = `home-${pid}-${idx}`;
-                        else if (pos === 71) key = `finish-${pid}-${idx}`;
-                        else if (pos >= 64) key = `lane-${pid}-${pos}`;
-                        else key = `track-${posToTrackIndex(pid, pos)}`;
+                        if (pos === -1) key = `HOME_${pid}_${tIdx}`;
+                        else if (pos === 71) key = `FIN_${pid}_${tIdx}`;
+                        else if (pos >= 64) key = `LANE_${pid}_${pos}`;
+                        else key = `TRACK_${posToTrackIndex(pid, pos)}`;
 
-                        if (!cellGroups[key]) cellGroups[key] = [];
-                        cellGroups[key].push({ pid, idx, pos });
+                        if (!groups.has(key)) groups.set(key, []);
+                        groups.get(key).push({ pid, tIdx, pos });
                     });
                 });
 
-                let html = '';
-                Object.entries(cellGroups).forEach(([key, list]) => {
-                    list.forEach((item, i) => {
-                        const coord = getDistributedCoords(key, i, list.length, item.pid, item.idx, item.pos);
-                        const isMovable = movableSet.has(`${item.pid}-${item.idx}`);
-                        html += renderToken3D(item.pid, item.idx, coord.x, coord.y, coord.r, isMovable);
+                const parts = [];
+                groups.forEach((items, key) => {
+                    const total = items.length;
+                    items.forEach((item, indexInCell) => {
+                        const { pid, tIdx, pos } = item;
+                        const movable = pid === state.turn && movableSet.has(tIdx);
+                        const { x, y, r } = getDistributedCoords(key, indexInCell, total, pid, tIdx, pos);
+                        parts.push(renderToken3D(pid, tIdx, x, y, r, movable));
                     });
                 });
-                layer.innerHTML = html;
+
+                layer.innerHTML = parts.join('');
 
                 layer.querySelectorAll('.token-movable').forEach(el => {
-                    el.addEventListener('click', () => {
-                        executeMove(el.dataset.player, parseInt(el.dataset.idx, 10));
+                    el.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const pid = el.getAttribute('data-player');
+                        const tIdx = parseInt(el.getAttribute('data-idx'), 10);
+                        if (pid === state.turn && !Number.isNaN(tIdx)) {
+                            executeMove(pid, tIdx);
+                        }
                     });
                 });
             }
 
+            function applyOnlineThemeLayout() {
+                const topRow = document.getElementById('top-docks-row');
+                const bottomRow = document.getElementById('bottom-docks-row');
+                const dockRed = document.getElementById('dock-red');
+                const dockBlue = document.getElementById('dock-blue');
+                const btnRed = document.getElementById('btn-roll-red');
+                const btnBlue = document.getElementById('btn-roll-blue');
+                const turnBar = document.getElementById('turn-bar');
+
+                const isBluePerspective = state.mode === 'online' && onlineRole === 'blue';
+
+                if (isBluePerspective) {
+                    // وضع بطاقة الأزرق (الصديق) في الأسفل وبطاقة الأحمر في الأعلى بدون قلب الكتابة
+                    if (dockBlue.parentElement !== bottomRow) bottomRow.prepend(dockBlue);
+                    if (dockRed.parentElement !== topRow) topRow.prepend(dockRed);
+
+                    // تبديل أماكن أزرار النرد داخل اللوح ليكون نرد الأزرق في الأسفل يمين ونرد الأحمر في الأعلى يسار
+                    btnBlue.classList.remove('home-dice-blue');
+                    btnBlue.classList.add('home-dice-red');
+                    btnRed.classList.remove('home-dice-red');
+                    btnRed.classList.add('home-dice-blue');
+
+                    turnBar.style.borderColor = 'rgba(56, 189, 248, 0.55)';
+                } else {
+                    if (dockBlue.parentElement !== topRow) topRow.prepend(dockBlue);
+                    if (dockRed.parentElement !== bottomRow) bottomRow.prepend(dockRed);
+
+                    btnBlue.classList.remove('home-dice-red');
+                    btnBlue.classList.add('home-dice-blue');
+                    btnRed.classList.remove('home-dice-blue');
+                    btnRed.classList.add('home-dice-red');
+
+                    turnBar.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+                }
+            }
+
             function updateUI() {
+                applyOnlineThemeLayout();
                 document.getElementById('turn-player-name').textContent = getPlayerDisplayName(state.turn);
                 document.getElementById('turn-indicator-color').style.background = PLAYERS[state.turn].color;
                 document.getElementById('turn-indicator-color').textContent = PLAYERS[state.turn].symbol;
