@@ -518,20 +518,44 @@
                 if (!ctx) return;
                 try {
                     const now = ctx.currentTime;
-                    // صوت طرد / ضحكة متقطعة مرحة عند إرجاع القرص للبيت
-                    const freqs = [580, 690, 520, 640, 440, 320];
-                    freqs.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + 0.32);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.36);
+                } catch (_) {}
+            }
+
+            function playWinApplauseSound() {
+                const ctx = ensureAudioCtx();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const melody = [
+                        { f: 523.25, t: 0.00, d: 0.14 },
+                        { f: 523.25, t: 0.15, d: 0.14 },
+                        { f: 523.25, t: 0.30, d: 0.14 },
+                        { f: 659.25, t: 0.45, d: 0.22 },
+                        { f: 783.99, t: 0.70, d: 0.22 },
+                        { f: 1046.5, t: 0.95, d: 0.55 }
+                    ];
+                    melody.forEach(n => {
                         const osc = ctx.createOscillator();
                         const gain = ctx.createGain();
-                        osc.type = i >= 4 ? 'sawtooth' : 'triangle';
-                        osc.frequency.setValueAtTime(freq, now + i * 0.085);
-                        osc.frequency.exponentialRampToValueAtTime(freq * 0.7, now + i * 0.085 + 0.075);
-                        gain.gain.setValueAtTime(0.16, now + i * 0.085);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.085 + 0.08);
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(n.f, now + n.t);
+                        gain.gain.setValueAtTime(0.11, now + n.t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
                         osc.connect(gain);
                         gain.connect(ctx.destination);
-                        osc.start(now + i * 0.085);
-                        osc.stop(now + i * 0.085 + 0.082);
+                        osc.start(now + n.t);
+                        osc.stop(now + n.t + n.d + 0.02);
                     });
                 } catch (_) {}
             }
