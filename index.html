@@ -518,19 +518,68 @@
                 if (!ctx) return;
                 try {
                     const now = ctx.currentTime;
-                    [520, 620, 560, 700].forEach((freq, i) => {
+                    // صوت طرد / ضحكة متقطعة مرحة عند إرجاع القرص للبيت
+                    const freqs = [580, 690, 520, 640, 440, 320];
+                    freqs.forEach((freq, i) => {
                         const osc = ctx.createOscillator();
                         const gain = ctx.createGain();
-                        osc.type = 'sine';
-                        osc.frequency.setValueAtTime(freq, now + i * 0.11);
-                        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + i * 0.11 + 0.09);
-                        gain.gain.setValueAtTime(0.15, now + i * 0.11);
-                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.11 + 0.1);
+                        osc.type = i >= 4 ? 'sawtooth' : 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.085);
+                        osc.frequency.exponentialRampToValueAtTime(freq * 0.7, now + i * 0.085 + 0.075);
+                        gain.gain.setValueAtTime(0.16, now + i * 0.085);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.085 + 0.08);
                         osc.connect(gain);
                         gain.connect(ctx.destination);
-                        osc.start(now + i * 0.11);
-                        osc.stop(now + i * 0.11 + 0.105);
+                        osc.start(now + i * 0.085);
+                        osc.stop(now + i * 0.085 + 0.082);
                     });
+                } catch (_) {}
+            }
+
+            function playWinApplauseSound() {
+                const ctx = ensureAudioCtx();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    // 1. نغمة فوز احتفالية قصيرة
+                    const notes = [523.25, 659.25, 783.99, 1046.5];
+                    notes.forEach((freq, i) => {
+                        const osc = ctx.createOscillator();
+                        const gain = ctx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + i * 0.12);
+                        gain.gain.setValueAtTime(0.14, now + i * 0.12);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.35);
+                        osc.connect(gain);
+                        gain.connect(ctx.destination);
+                        osc.start(now + i * 0.12);
+                        osc.stop(now + i * 0.12 + 0.36);
+                    });
+                    // 2. صوت تصفيق جمهور متتابع (ضوضاء مرشحة تحاكي التصفيق)
+                    const totalClaps = 22;
+                    for (let i = 0; i < totalClaps; i++) {
+                        const t = now + 0.1 + i * 0.085 + Math.random() * 0.04;
+                        const bufferSize = Math.floor(ctx.sampleRate * 0.055);
+                        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                        const data = buffer.getChannelData(0);
+                        for (let j = 0; j < bufferSize; j++) {
+                            data[j] = (Math.random() * 2 - 1) * Math.exp(-j / (bufferSize * 0.35));
+                        }
+                        const noise = ctx.createBufferSource();
+                        noise.buffer = buffer;
+                        const filter = ctx.createBiquadFilter();
+                        filter.type = 'bandpass';
+                        filter.frequency.setValueAtTime(1100 + Math.random() * 700, t);
+                        filter.Q.setValueAtTime(1.2, t);
+                        const gain = ctx.createGain();
+                        gain.gain.setValueAtTime(0.18 + Math.random() * 0.1, t);
+                        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
+                        noise.connect(filter);
+                        filter.connect(gain);
+                        gain.connect(ctx.destination);
+                        noise.start(t);
+                        noise.stop(t + 0.065);
+                    }
                 } catch (_) {}
             }
 
@@ -655,8 +704,8 @@
                     } else if (BLACK_SQUARES.has(idx)) {
                         html += `<circle cx="${cell.x + cell.w / 2}" cy="${cell.y + cell.h / 2}" r="5" fill="#facc15" opacity="0.9"/>`;
                     }
-
-                    const num = idx + 1;
+                    // ترقيم الخانات: يبدأ دائماً من رقم 1 من جهة اللون الأزرق
+                    const num = ((idx - 34 + 68) % 68) + 1;
                     const nx = cell.orient === 'h' ? cell.x + 14 : cell.x + cell.w / 2;
                     const ny = cell.orient === 'h' ? cell.y + cell.h / 2 + 4.5 : cell.y + 14;
                     const rotAttr = upright ? ` transform="rotate(180 ${nx} ${ny})"` : '';
@@ -1096,6 +1145,7 @@
                         const remainingPlayers = state.activePlayers.filter(pid => !winnersOrder.includes(pid));
                         if (remainingPlayers.length > 0 && !continueAfterWin) {
                             state.winner = playerId;
+                            playWinApplauseSound();
                             document.getElementById('win-title').textContent = `🏆 المركز #${winnersOrder.length}: ${winnerName}!`;
                             document.getElementById('win-subtitle').textContent = `أنهى ${winnerName} أقراصه أولاً. يمكنك متابعة اللعب مع البقية!`;
                             document.getElementById('modal-win').classList.remove('hidden');
@@ -1105,6 +1155,7 @@
                         }
                         if (remainingPlayers.length === 0) {
                             state.winner = playerId;
+                            playWinApplauseSound();
                             document.getElementById('win-title').textContent = `🏆 انتهت الجولة!`;
                             document.getElementById('win-subtitle').textContent = `الترتيب: ${winnersOrder.map((id, i) => `#${i + 1} ${getPlayerDisplayName(id)}`).join(' • ')}`;
                             document.getElementById('modal-win').classList.remove('hidden');
